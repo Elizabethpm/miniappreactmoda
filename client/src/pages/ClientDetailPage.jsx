@@ -9,7 +9,6 @@ import {
   ArrowLeft, Ruler, Trash2, Phone,
   Mail, Calendar, FileText, Plus, ChevronRight, StickyNote
 } from 'lucide-react'
-import { generatePDF } from '../utils/pdfGenerator'
 import { useAuth } from '../context/AuthContext'
 import clsx from 'clsx'
 
@@ -58,13 +57,18 @@ export default function ClientDetailPage() {
     if (window.confirm(`¿Eliminar a ${clientData?.name}? Esta acción no se puede deshacer.`)) deleteClient()
   }
 
-  const handlePDF = () => {
+  const handlePDF = async () => {
     if (!clientData || !measData?.measures?.length) {
       toast.error('No hay medidas para generar el PDF')
       return
     }
-    generatePDF(clientData, measData.measures[0], { name: user?.studioName || 'Atelier Elizabeth' })
-    toast.success('PDF generado')
+    try {
+      const { generatePDF } = await import('../utils/pdfGenerator')
+      generatePDF(clientData, measData.measures[0], { name: user?.studioName || 'Atelier Elizabeth' })
+      toast.success('PDF generado')
+    } catch {
+      toast.error('No se pudo generar la ficha PDF. Intenta de nuevo.')
+    }
   }
 
   if (loadingClient) return (

@@ -5,7 +5,6 @@ import { clientService } from '../services/clientService'
 import { measureService } from '../services/measureService'
 import toast from 'react-hot-toast'
 import { ArrowLeft, Save, FileText } from 'lucide-react'
-import { generatePDF } from '../utils/pdfGenerator'
 import { useAuth } from '../context/AuthContext'
 import clsx from 'clsx'
 
@@ -135,16 +134,21 @@ function MeasureSession({ id }) {
     }
   }
 
-  const handlePDF = () => {
+  const handlePDF = async () => {
     const formData = watch()
     if (clientData && formData) {
-      generatePDF(clientData, formData, { name: user?.studioName || 'Atelier Elizabeth' })
-      toast.success('PDF generado')
+      try {
+        const { generatePDF } = await import('../utils/pdfGenerator')
+        generatePDF(clientData, formData, { name: user?.studioName || 'Atelier Elizabeth' })
+        toast.success('PDF generado')
+      } catch {
+        toast.error('No se pudo generar la ficha PDF. Intenta de nuevo.')
+      }
     }
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-5">
+    <div className="max-w-5xl mx-auto space-y-5">
       {/* Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -167,18 +171,19 @@ function MeasureSession({ id }) {
       <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-5">
         <div className="card space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p role="status" className="font-semibold text-gray-900">{captured} medidas registradas</p>
+            <p role="status" className="font-semibold text-gray-900">{captured} de 34 medidas registradas</p>
             {latest && (
               <button type="button" onClick={copyPrevious} className="btn-secondary">
                 Copiar medidas anteriores a campos vacíos
               </button>
             )}
           </div>
-          <nav aria-label="Secciones de la medición" className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-            <a className="underline" href="#upper">Delanteras</a>
-            <a className="underline" href="#arms">Brazos</a>
-            <a className="underline" href="#pants">Pantalón o falda</a>
-            <a className="underline" href="#lower">Traseras</a>
+          <progress className="measure-progress" value={captured} max={34} aria-label="Progreso de la sesión" />
+          <nav aria-label="Secciones de la medición" className="measure-jumps">
+            <a href="#upper">Delanteras</a>
+            <a href="#arms">Brazos</a>
+            <a href="#pants">Pantalón o falda</a>
+            <a href="#lower">Traseras</a>
           </nav>
         </div>
         {/* Etiqueta de la sesión */}

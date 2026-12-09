@@ -1,256 +1,127 @@
+import { useState } from 'react'
 import { useQuery } from 'react-query'
 import { Link } from 'react-router-dom'
+import { ArrowDownRight, ArrowRight, CalendarDays, Plus, Ruler, Search, Users, X } from 'lucide-react'
+import { format } from 'date-fns'
+import { es } from 'date-fns/locale'
 import { useAuth } from '../context/AuthContext'
+import { useDebounce } from '../hooks/useDebounce'
 import { clientService } from '../services/clientService'
 import { measureService } from '../services/measureService'
-import { Users, Plus, Ruler, Calendar, Sparkles, ChevronRight } from 'lucide-react'
-import { format, startOfMonth, isAfter } from 'date-fns'
-import { es } from 'date-fns/locale'
-import clsx from 'clsx'
 
-// ── Tarjeta de estadística ────────────────────────────
-function StatCard({ icon: Icon, label, value, sub, color, isLoading }) {
+function ClientRow({ client, measure }) {
   return (
-    <div className="card flex items-center gap-4">
-      <div className={clsx('w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0', color)}>
-        <Icon className="w-6 h-6 text-white" />
-      </div>
-      <div className="min-w-0">
-        {isLoading ? (
-          <div className="space-y-1.5">
-            <div className="h-6 w-12 bg-gray-200 rounded animate-pulse" />
-            <div className="h-3 w-20 bg-gray-100 rounded animate-pulse" />
-          </div>
-        ) : (
-          <>
-            <p className="text-2xl font-bold text-gray-900">{value}</p>
-            <p className="text-xs text-gray-500 truncate">{sub || label}</p>
-          </>
-        )}
-      </div>
-    </div>
+    <Link className="dashboard-row" to={`/clients/${client._id}${measure ? '/measures' : ''}`}>
+      <span className="dashboard-avatar">{client.name?.charAt(0).toUpperCase() || 'C'}</span>
+      <span className="dashboard-row-copy">
+        <strong>{client.name}</strong>
+        <small>{client.phone || client.email || 'Ficha de cliente'}</small>
+      </span>
+      {measure ? <Ruler size={18} aria-label="Tomar medidas" /> : <ArrowRight size={17} aria-hidden="true" />}
+    </Link>
   )
 }
 
-// ── Esqueleto de fila ─────────────────────────────────
-function RowSkeleton() {
+function Stat({ icon: Icon, label, value, tone }) {
   return (
-    <div className="card animate-pulse flex items-center gap-4">
-      <div className="w-10 h-10 bg-gray-200 rounded-full flex-shrink-0" />
-      <div className="flex-1 space-y-2">
-        <div className="h-3.5 bg-gray-200 rounded w-1/3" />
-        <div className="h-3 bg-gray-100 rounded w-1/4" />
-      </div>
-      <div className="h-4 w-16 bg-gray-100 rounded" />
+    <div className="dashboard-stat">
+      <span className={`dashboard-stat-icon ${tone}`}><Icon size={19} aria-hidden="true" /></span>
+      <div><strong>{value}</strong><span>{label}</span></div>
     </div>
   )
 }
 
 export default function DashboardPage() {
   const { user } = useAuth()
-
-  const { data: clientsData, isLoading: loadingClients } = useQuery(
-    ['clients-dashboard'],
-    () => clientService.getAll({ limit: 5 }),
-    { staleTime: 30_000 }
+  const [search, setSearch] = useState('')
+  const term = search.trim()
+  const debouncedSearch = useDebounce(term, 300)
+  const clientsQuery = useQuery(['clients-dashboard'], () => clientService.getAll({ limit: 5 }))
+  const sessionsQuery = useQuery(['measures-recent'], () => measureService.getRecent(5))
+  const searchQuery = useQuery(
+    ['measurement-client-search', debouncedSearch],
+    () => clientService.getAll({ search: debouncedSearch, limit: 6 }),
+    { enabled: debouncedSearch.length > 0 }
   )
-
-  const { data: recentData, isLoading: loadingRecent } = useQuery(
-    ['measures-recent'],
-    () => measureService.getRecent(5),
-    { staleTime: 30_000 }
-  )
-
-  const clients      = clientsData?.clients || []
-  const total        = clientsData?.pagination?.total || 0
-  const recentMeas   = recentData?.measures || []
-
-  // Clientas este mes
-  const thisMonthStart = startOfMonth(new Date())
-  const clientsThisMonth = clients.filter(c => isAfter(new Date(c.createdAt), thisMonthStart)).length
-
-  // Última sesión
-  const lastSession = recentMeas[0]
-  const lastSessionDate = lastSession
-    ? format(new Date(lastSession.createdAt), "d MMM", { locale: es })
-    : '—'
-
-  const hour = new Date().getHours()
+  const clients = clientsQuery.data?.clients || []
+  const sessions = (sessionsQuery.data?.measures || []).filter(session => session.client?._id)
+  const lastSession = sessions[0]
+  const now = new Date()
+  const hour = now.getHours()
   const greeting = hour < 12 ? 'Buenos días' : hour < 18 ? 'Buenas tardes' : 'Buenas noches'
+  const searching = term !== debouncedSearch || searchQuery.isLoading
+  const matches = searchQuery.data?.clients || []
+
+  const date = value => format(new Date(value), 'd MMM', { locale: es })
 
   return (
-    <div className="space-y-5 tablet:space-y-6 max-w-4xl mx-auto">
-      {/* ── Header ── */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="page-title">
-            {greeting}, {user?.name?.split(' ')[0]}
-          </h1>
-          <p className="text-sm tablet:text-base text-gray-500 mt-0.5 capitalize truncate">
-            {format(new Date(), "EEEE d 'de' MMMM", { locale: es })}
-          </p>
-        </div>
-        <Link to="/clients/new" className="btn-primary flex-shrink-0">
-          <Plus className="w-5 h-5" />
-          <span className="hidden xs:inline">Nuevo</span>
-        </Link>
-      </div>
-
-      {/* ── Estadísticas ── */}
-      <div className="grid grid-cols-2 tablet:grid-cols-4 gap-3 tablet:gap-4">
-        <StatCard
-          icon={Users}
-          label="Total clientes"
-          value={total}
-          sub="clientes registrados"
-          color="bg-primary-500"
-          isLoading={loadingClients}
-        />
-        <StatCard
-          icon={Plus}
-          label="Este mes"
-          value={clientsThisMonth}
-          sub="nuevas este mes"
-          color="bg-accent-500"
-          isLoading={loadingClients}
-        />
-        <StatCard
-          icon={Ruler}
-          label="Sesiones recientes"
-          value={recentMeas.length}
-          sub="últimas sesiones"
-          color="bg-stone-500"
-          isLoading={loadingRecent}
-        />
-        <StatCard
-          icon={Calendar}
-          label="Última sesión"
-          value={lastSessionDate}
-          sub={lastSession?.client?.name || 'Sin sesiones'}
-          color="bg-primary-700"
-          isLoading={loadingRecent}
-        />
-      </div>
-
-      {/* ── Banner de acción rápida ── */}
-      <div className="card overflow-hidden p-0">
-        <div className="bg-gradient-to-r from-primary-600 to-primary-800 p-4 tablet:p-6 text-white">
-          <div className="flex items-start tablet:items-center justify-between gap-3">
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-1">
-                <Sparkles className="w-3.5 h-3.5 tablet:w-4 tablet:h-4 text-primary-200" />
-                <span className="text-primary-200 text-xs tablet:text-sm font-medium">Atelier Elizabeth</span>
-              </div>
-              <h3 className="font-display text-base tablet:text-lg font-semibold">Nueva sesión de medidas</h3>
-              <p className="text-primary-200 text-xs tablet:text-sm mt-0.5 hidden xs:block">Registra un nuevo cliente o continúa con uno existente</p>
-            </div>
-            <Link
-              to="/clients/new"
-              className="btn-secondary bg-white/10 text-white border-white/20 hover:bg-white/20 flex-shrink-0 backdrop-blur-sm text-sm tablet:text-base py-2 tablet:py-3"
-            >
-              <Plus className="w-4 h-4 tablet:w-5 tablet:h-5" />
-              <span className="hidden xs:inline">Comenzar</span>
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid tablet:grid-cols-2 gap-6">
-        {/* ── Clientes recientes ── */}
+    <div className="dashboard">
+      <div className="dashboard-heading">
         <div>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="section-title">Mis clientes</h2>
-            <Link to="/clients" className="text-primary-600 text-sm font-medium hover:underline">
-              Ver todas →
-            </Link>
-          </div>
+          <p>{format(now, "EEEE d 'de' MMMM", { locale: es })}</p>
+          <h1>{greeting}{user?.name ? `, ${user.name.trim().split(/\s+/)[0]}` : ''}</h1>
+        </div>
+        <Link to="/appointments" className="btn-secondary"><CalendarDays size={18} /> Ver agenda</Link>
+      </div>
 
-          {loadingClients ? (
-            <div className="space-y-3">
-              {[1,2,3].map(i => <RowSkeleton key={i} />)}
-            </div>
-          ) : clients.length === 0 ? (
-            <div className="card text-center py-10">
-              <Users className="w-10 h-10 text-gray-300 mx-auto mb-2" />
-              <p className="text-gray-500 font-medium text-sm">Aún no tienes clientes</p>
-              <Link to="/clients/new" className="btn-primary mx-auto mt-3 text-sm py-2 px-4">
-                <Plus className="w-4 h-4" /> Nuevo cliente
-              </Link>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {clients.map((client) => (
-                <Link
-                  key={client._id}
-                  to={`/clients/${client._id}`}
-                  className="card-hover flex items-center gap-3 py-3 px-4"
-                >
-                  <div className="w-10 h-10 bg-primary-100 rounded-full flex items-center justify-center text-primary-700 font-bold text-base flex-shrink-0">
-                    {client.name[0].toUpperCase()}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-gray-900 truncate text-sm">{client.name}</p>
-                    <p className="text-xs text-gray-500 truncate">{client.phone || client.email || 'Sin contacto'}</p>
-                  </div>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    {client.latestMeasure?.suggestedSize && (
-                      <span className="badge bg-primary-100 text-primary-700 text-xs">
-                        Talla {client.latestMeasure.suggestedSize}
-                      </span>
-                    )}
-                    <ChevronRight className="w-4 h-4 text-gray-300" />
-                  </div>
-                </Link>
-              ))}
+      <section aria-labelledby="session-heading" className="measurement-hero">
+        <div className="measurement-hero-inner">
+          <span className="measurement-hero-icon"><Ruler size={22} aria-hidden="true" /></span>
+          <h2 id="session-heading">Nueva sesión de medidas</h2>
+          <p>Busca un cliente para abrir su ficha y registrar las medidas.</p>
+          <div className="dashboard-search">
+            <Search size={19} aria-hidden="true" />
+            <input type="search" aria-label="Buscar cliente para tomar medidas" placeholder="Nombre del cliente" value={search} onChange={event => setSearch(event.target.value)} />
+            {search && <button type="button" aria-label="Limpiar búsqueda" onClick={() => setSearch('')}><X size={18} /></button>}
+          </div>
+          {term && (
+            <div className="dashboard-search-results" aria-live="polite">
+              {searching ? <p>Buscando clientes…</p> : searchQuery.isError ? (
+                <button type="button" onClick={() => searchQuery.refetch()}>Reintentar búsqueda <ArrowRight size={15} /></button>
+              ) : matches.length ? matches.map(client => <ClientRow key={client._id} client={client} measure />) : <p>No encontramos clientes con esa búsqueda.</p>}
             </div>
           )}
+          <Link to="/clients/new" className="measurement-hero-link"><Plus size={17} /> Registrar un cliente nuevo <ArrowRight size={16} /></Link>
         </div>
+        <div className="measurement-art" aria-hidden="true">
+          <div className="measurement-art-outline" />
+          <div className="measurement-art-tape"><Ruler size={72} strokeWidth={1} /></div>
+        </div>
+      </section>
 
-        {/* ── Últimas medidas registradas ── */}
-        <div>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="section-title">Últimas sesiones</h2>
+      <div className="dashboard-stats">
+        <Stat icon={Users} label="Clientes registrados" value={clientsQuery.data?.pagination?.total ?? '—'} tone="mint" />
+        <Stat icon={Ruler} label="Sesiones recientes" value={sessionsQuery.data ? sessions.length : '—'} tone="rose" />
+        <Stat icon={CalendarDays} label="Última sesión" value={lastSession ? date(lastSession.createdAt) : '—'} tone="cream" />
+      </div>
+
+      <div className="dashboard-panels">
+        <section className="dashboard-panel" aria-labelledby="recent-clients">
+          <div className="dashboard-panel-heading">
+            <h2 id="recent-clients">Clientes recientes</h2>
+            <Link to="/clients">Ver todos <ArrowRight size={16} /></Link>
           </div>
-
-          {loadingRecent ? (
-            <div className="space-y-3">
-              {[1,2,3].map(i => <RowSkeleton key={i} />)}
-            </div>
-          ) : recentMeas.length === 0 ? (
-            <div className="card text-center py-10">
-              <Ruler className="w-10 h-10 text-gray-300 mx-auto mb-2" />
-              <p className="text-gray-500 font-medium text-sm">Sin sesiones registradas</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {recentMeas.map((m) => (
-                <Link
-                  key={m._id}
-                  to={`/clients/${m.client?._id}`}
-                  className="card-hover flex items-center gap-3 py-3 px-4"
-                >
-                  <div className="w-10 h-10 bg-accent-100 rounded-full flex items-center justify-center text-accent-700 font-bold text-base flex-shrink-0">
-                    {m.client?.name?.[0]?.toUpperCase() || '?'}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-gray-900 truncate text-sm">{m.client?.name || 'Cliente'}</p>
-                    <p className="text-xs text-gray-500 truncate">{m.label || 'Sin etiqueta'}</p>
-                  </div>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    {m.suggestedSize && (
-                      <span className="badge bg-accent-100 text-accent-700 text-xs">
-                        {m.suggestedSize}
-                      </span>
-                    )}
-                    <p className="text-xs text-gray-400">
-                      {format(new Date(m.createdAt), 'd MMM', { locale: es })}
-                    </p>
-                  </div>
-                </Link>
-              ))}
-            </div>
+          {clientsQuery.isLoading ? <p className="dashboard-empty" role="status">Cargando clientes…</p> : clientsQuery.isError ? (
+            <button className="dashboard-empty" type="button" onClick={() => clientsQuery.refetch()}>No se pudieron cargar. Reintentar</button>
+          ) : clients.length ? clients.map(client => <ClientRow key={client._id} client={client} />) : (
+            <div className="dashboard-empty"><Users size={23} /><p>Aún no tienes clientes</p><Link to="/clients/new">Crear el primero <ArrowRight size={15} /></Link></div>
           )}
-        </div>
+        </section>
+        <section className="dashboard-panel" aria-labelledby="recent-sessions">
+          <div className="dashboard-panel-heading"><h2 id="recent-sessions">Últimas sesiones</h2></div>
+          {sessionsQuery.isLoading ? <p className="dashboard-empty" role="status">Cargando sesiones…</p> : sessionsQuery.isError ? (
+            <button className="dashboard-empty" type="button" onClick={() => sessionsQuery.refetch()}>No se pudieron cargar. Reintentar</button>
+          ) : sessions.length ? sessions.map(session => (
+            <Link className="dashboard-row" key={session._id} to={`/clients/${session.client._id}`}>
+              <span className="dashboard-avatar dashboard-avatar-rose"><Ruler size={18} aria-hidden="true" /></span>
+              <span className="dashboard-row-copy"><strong>{session.client.name}</strong><small>{session.label || 'Sesión de medidas'}</small></span>
+              <time dateTime={session.createdAt}>{date(session.createdAt)}</time>
+              <ArrowDownRight size={17} aria-hidden="true" />
+            </Link>
+          )) : (
+            <div className="dashboard-empty"><Ruler size={23} /><p>Aún no hay sesiones de medidas</p></div>
+          )}
+        </section>
       </div>
     </div>
   )

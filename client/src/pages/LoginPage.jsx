@@ -20,7 +20,6 @@ export default function LoginPage() {
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(schema) })
 
@@ -34,15 +33,15 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary-50 via-white to-accent-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-md animate-in">
+    <div className="auth-screen">
+      <div className="auth-card animate-in">
         {/* Header */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-primary-500 rounded-2xl mb-4 shadow-lg">
             <Scissors className="w-8 h-8 text-white" />
           </div>
           <h1 className="font-display text-3xl font-bold text-gray-900">ModaMedidas</h1>
-          <p className="text-gray-500 mt-1">Sistema profesional de medidas</p>
+
         </div>
 
         {/* Card */}
@@ -52,11 +51,13 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
             {/* Email */}
             <div>
-              <label className="measure-label">Correo electrónico</label>
+              <label htmlFor="login-email" className="measure-label">Correo electrónico</label>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                 <input
                   {...register('email')}
+                  id="login-email"
+                  aria-invalid={Boolean(errors.email)}
                   type="email"
                   placeholder="tu@email.com"
                   autoComplete="email"
@@ -68,11 +69,13 @@ export default function LoginPage() {
 
             {/* Contraseña */}
             <div>
-              <label className="measure-label">Contraseña</label>
+              <label htmlFor="login-password" className="measure-label">Contraseña</label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                 <input
                   {...register('password')}
+                  id="login-password"
+                  aria-invalid={Boolean(errors.password)}
                   type={showPwd ? 'text' : 'password'}
                   placeholder="••••••••"
                   autoComplete="current-password"
@@ -80,7 +83,8 @@ export default function LoginPage() {
                 />
                 <button
                   type="button"
-                  onClick={() => setShowPwd(!showPwd)}
+                  onClick={() => setShowPwd(value => !value)}
+                  aria-label={showPwd ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
                 >
                   {showPwd ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -100,24 +104,6 @@ export default function LoginPage() {
               }
             </button>
           </form>
-
-          <div className="mt-5 rounded-xl border border-primary-100 bg-primary-50/60 p-4">
-            <p className="text-sm font-semibold text-primary-700">Credenciales de prueba</p>
-            <div className="mt-2 text-sm text-gray-700 space-y-1">
-              <p><span className="font-medium">Email:</span> admin@modamedidas.com</p>
-              <p><span className="font-medium">Contraseña:</span> Admin1234!</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setValue('email', 'admin@modamedidas.com')
-                setValue('password', 'Admin1234!')
-              }}
-              className="btn-secondary mt-3 w-full"
-            >
-              Usar credenciales de prueba
-            </button>
-          </div>
 
           <p className="text-center text-gray-500 text-sm mt-6">
             ¿No tienes cuenta?{' '}

@@ -7,19 +7,11 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Paleta principal: Verde esmeralda elegante
         primary: {
-          50:  '#f7f6f0',
-          100: '#ede9d8',
-          200: '#dbd2b0',
-          300: '#c4b77e',
-          400: '#b09e5a',
-          500: '#8a7d3c',  // oliva principal
-          600: '#6e621f',
-          700: '#564d18',
-          800: '#403a14',
-          900: '#2e2a0f',
-          950: '#1a180a',
+          50: '#f1f6f3', 100: '#deede5', 200: '#b9d8c9',
+          300: '#91bdab', 400: '#609b85', 500: '#326b57',
+          600: '#285747', 700: '#20483a', 800: '#1a3c32',
+          900: '#142f28', 950: '#10241f',
         },
         // Acento: dorado ámbar para contraste elegante
         accent: {
@@ -37,8 +29,8 @@ export default {
         }
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        display: ['Playfair Display', 'Georgia', 'serif'],
+        sans: ['DM Sans', 'system-ui', 'sans-serif'],
+        display: ['Instrument Serif', 'Georgia', 'serif'],
       },
       spacing: {
         'touch':    '44px',
@@ -49,8 +41,8 @@ export default {
         '2xl': '1.5rem',
       },
       boxShadow: {
-        'card':       '0 2px 15px -3px rgba(0,0,0,0.07), 0 10px 20px -2px rgba(0,0,0,0.04)',
-        'card-hover': '0 10px 30px -5px rgba(138,125,60,0.18)',
+        'card':       '0 2px 8px rgba(16,36,31,.045)',
+        'card-hover': '0 8px 24px rgba(16,36,31,.1)',
       },
       screens: {
         'xs':        '480px',
