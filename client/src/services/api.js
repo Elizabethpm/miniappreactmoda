@@ -7,7 +7,7 @@ const getApiUrl = () => {
     return '/api'
   }
   // En producción, usar la URL completa del backend + /api
-  const backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:3001'
+  const backendUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '').replace(/\/api$/, '')
   return `${backendUrl}/api`
 }
 
@@ -35,8 +35,9 @@ api.interceptors.response.use(
     const message = error.response?.data?.message || 'Error de conexión'
     const status  = error.response?.status
 
-    // Token expirado → logout automático
-    if (status === 401) {
+    // Los errores de credenciales deben permanecer visibles en el formulario.
+    const isSignIn = ['/auth/login', '/auth/register'].includes(error.config?.url)
+    if (status === 401 && !isSignIn) {
       localStorage.removeItem('token')
       window.location.href = '/login'
     }

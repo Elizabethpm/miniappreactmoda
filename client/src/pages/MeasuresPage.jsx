@@ -4,31 +4,40 @@ import { useQuery, useMutation, useQueryClient } from 'react-query'
 import { clientService } from '../services/clientService'
 import { measureService } from '../services/measureService'
 import toast from 'react-hot-toast'
-import { ArrowLeft, Save, FileText, Info } from 'lucide-react'
+import { ArrowLeft, Save, FileText } from 'lucide-react'
 import { generatePDF } from '../utils/pdfGenerator'
 import { useAuth } from '../context/AuthContext'
 import clsx from 'clsx'
 
 // ── Campo de medida individual ────────────────────────
-function MeasureField({ label, register, name, description }) {
+const measurementGroups = ['upper', 'arms', 'pants', 'lower']
+
+function MeasureField({ label, register, name, description, previous, error }) {
+  const [group, field] = name.split('.')
+  const max = group === 'upper' && field.startsWith('contorno') && field !== 'contornoCuello'
+    ? 200
+    : ['upper', 'arms'].includes(group) ? 100 : 200
+  const helpId = name + '-help'
+  const errorId = name + '-error'
   return (
     <div className="space-y-1">
-      <div className="flex items-center gap-1">
-        <label className="measure-label">{label}</label>
-        {description && (
-          <span title={description} className="cursor-help">
-            <Info className="w-3.5 h-3.5 text-gray-300" />
-          </span>
-        )}
-      </div>
+      <label htmlFor={name} className="measure-label">{label}</label>
+      <p id={helpId} className="text-xs text-gray-600">{description}</p>
       <div className="relative">
         <input
-          {...register(name, { valueAsNumber: true })}
+          {...register(name, {
+            valueAsNumber: true,
+            min: { value: 0, message: 'Introduce un valor mayor o igual a 0.' },
+            max: { value: max, message: 'El máximo es ' + max + ' cm.' },
+          })}
+          id={name}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? helpId + ' ' + errorId : helpId}
           type="number"
-          step="0.5"
+          step="any"
           min="0"
-          max="300"
-          placeholder="0"
+          max={max}
+          placeholder="—"
           inputMode="decimal"
           className="measure-input"
         />
@@ -36,14 +45,18 @@ function MeasureField({ label, register, name, description }) {
           cm
         </span>
       </div>
+      {Number.isFinite(previous) && (
+        <p className="text-xs text-gray-500">Anterior: {previous.toLocaleString('es')} cm</p>
+      )}
+      {error && <p id={errorId} role="alert" className="text-xs text-red-700">{error.message}</p>}
     </div>
   )
 }
 
 // ── Sección con título y punto de color ───────────────
-function MeasureSection({ title, children, colorClass = 'bg-primary-500' }) {
+function MeasureSection({ id, title, children, colorClass = 'bg-primary-500' }) {
   return (
-    <div className="card space-y-4">
+    <section id={id} className="card scroll-mt-20 space-y-4">
       <h3 className="section-title flex items-center gap-2">
         <span className={clsx('w-3 h-3 rounded-full flex-shrink-0', colorClass)} />
         {title}
@@ -51,12 +64,16 @@ function MeasureSection({ title, children, colorClass = 'bg-primary-500' }) {
       <div className="grid grid-cols-2 tablet:grid-cols-3 gap-4">
         {children}
       </div>
-    </div>
+    </section>
   )
 }
 
 export default function MeasuresPage() {
-  const { id }   = useParams()
+  const { id } = useParams()
+  return <MeasureSession key={id} id={id} />
+}
+
+function MeasureSession({ id }) {
   const navigate = useNavigate()
   const qc       = useQueryClient()
   const { user } = useAuth()
@@ -65,59 +82,28 @@ export default function MeasuresPage() {
   const { data: measData }   = useQuery(['measures-latest', id], () => measureService.getLastest(id))
   const latest = measData?.measure
 
-  const { register, handleSubmit, watch, formState: { isSubmitting } } = useForm({
-    defaultValues: {
-      label:          latest?.label          || '',
-      fitType:        latest?.fitType        || 'regular',
-      fabricType:     latest?.fabricType     || '',
-      technicalNotes: latest?.technicalNotes || '',
-      upper: {
-        // Contornos del torso
-        contornoCuello:     latest?.upper?.contornoCuello     || '',
-        contornoSobreBusto: latest?.upper?.contornoSobreBusto || '',
-        contornoBusto:      latest?.upper?.contornoBusto      || '',
-        contornoBajoBusto:  latest?.upper?.contornoBajoBusto  || '',
-        contornoCintura:    latest?.upper?.contornoCintura    || '',
-        contornoCadera:     latest?.upper?.contornoCadera     || '',
-        // Anchos y alturas
-        hombros:            latest?.upper?.hombros            || '',
-        anchoHombro:        latest?.upper?.anchoHombro        || '',
-        caidaHombro:        latest?.upper?.caidaHombro        || '',
-        anchoBusto:         latest?.upper?.anchoBusto         || '',
-        alturaBusto:        latest?.upper?.alturaBusto        || '',
-        alturaCapdera:      latest?.upper?.alturaCapdera      || '',
-        // Largos del torso
-        largoTalle:         latest?.upper?.largoTalle         || '',
-        largoTalleCentro:   latest?.upper?.largoTalleCentro   || '',
-      },
-      arms: {
-        largoBrazo:         latest?.arms?.largoBrazo         || latest?.upper?.largoBrazo || '',
-        contornoBiceps:     latest?.arms?.contornoBiceps     || latest?.upper?.contornoBiceps || '',
-        bajoElBrazo:        latest?.arms?.bajoElBrazo        || '',
-        contornoCodo:       latest?.arms?.contornoCodo       || '',
-        contornoMuneca:     latest?.arms?.contornoMuneca     || '',
-        contornoPuno:       latest?.arms?.contornoPuno       || '',
-      },
-      pants: {
-        contornoCintura:    latest?.pants?.contornoCintura   || '',
-        alturaCadera:       latest?.pants?.alturaCadera      || '',
-        contornoCadera:     latest?.pants?.contornoCadera    || '',
-        alturaAsiento:      latest?.pants?.alturaAsiento     || '',
-        largoPantalon:      latest?.pants?.largoPantalon     || '',
-        largoFalda:         latest?.pants?.largoFalda        || '',
-      },
-      lower: {
-        largoTalleTrasero:     latest?.lower?.largoTalleTrasero     || '',
-        anchoHombrosTrasero:   latest?.lower?.anchoHombrosTrasero   || '',
-        largoCentroTrasero:    latest?.lower?.largoCentroTrasero    || '',
-        reboqueCuelloTrasero:  latest?.lower?.reboqueCuelloTrasero  || '',
-        largoCaidaTrasero:     latest?.lower?.largoCaidaTrasero     || '',
-        anchoToraxTrasero:     latest?.lower?.anchoToraxTrasero     || '',
-        anchoOmoplatosTrasero: latest?.lower?.anchoOmoplatosTrasero || '',
-        anchoCinturaTrasero:   latest?.lower?.anchoCinturaTrasero   || '',
-      },
-    },
+  const { register, handleSubmit, watch, getValues, getFieldState, setValue, formState: { errors, isSubmitting } } = useForm({
+    defaultValues: { label: '', fitType: 'regular', fabricType: '', technicalNotes: '' },
   })
+
+  const measurements = watch(measurementGroups)
+  const captured = measurements.reduce((total, group) =>
+    total + Object.values(group || {}).filter(Number.isFinite).length, 0)
+
+  const previousValue = (group, field) => latest?.[group]?.[field] ??
+    (group === 'arms' && ['largoBrazo', 'contornoBiceps'].includes(field) ? latest?.upper?.[field] : undefined)
+
+  const copyPrevious = () => {
+    for (const group of measurementGroups) {
+      for (const field of Object.keys(getValues(group) || {})) {
+        const name = group + '.' + field
+        const value = previousValue(group, field)
+        if (Number.isFinite(value) && !Number.isFinite(getValues(name)) && !getFieldState(name).isDirty) {
+          setValue(name, value, { shouldDirty: true, shouldValidate: true })
+        }
+      }
+    }
+  }
 
   const { mutateAsync } = useMutation(
     (data) => measureService.create(id, data),
@@ -133,16 +119,15 @@ export default function MeasuresPage() {
   const onSubmit = async (data) => {
     const clean = (obj) =>
       Object.fromEntries(
-        Object.entries(obj).filter(([, v]) => v !== '' && !Number.isNaN(v))
+        Object.entries(obj || {}).filter(([, value]) => Number.isFinite(value))
       )
+    const sections = Object.fromEntries(measurementGroups.map(group => [group, clean(data[group])]))
+    if (Object.values(sections).every(group => Object.keys(group).length === 0)) {
+      toast.error('Registra al menos una medida antes de guardar.')
+      return
+    }
     try {
-      await mutateAsync({
-        ...data, 
-        upper: clean(data.upper), 
-        arms: clean(data.arms),
-        pants: clean(data.pants),
-        lower: clean(data.lower)
-      })
+      await mutateAsync({ ...data, ...sections })
       toast.success('Medidas guardadas correctamente')
       navigate(`/clients/${id}`)
     } catch (err) {
@@ -179,7 +164,23 @@ export default function MeasuresPage() {
         </button>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+      <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+        <div className="card space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p role="status" className="font-semibold text-gray-900">{captured} medidas registradas</p>
+            {latest && (
+              <button type="button" onClick={copyPrevious} className="btn-secondary">
+                Copiar medidas anteriores a campos vacíos
+              </button>
+            )}
+          </div>
+          <nav aria-label="Secciones de la medición" className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+            <a className="underline" href="#upper">Delanteras</a>
+            <a className="underline" href="#arms">Brazos</a>
+            <a className="underline" href="#pants">Pantalón o falda</a>
+            <a className="underline" href="#lower">Traseras</a>
+          </nav>
+        </div>
         {/* Etiqueta de la sesión */}
         <div className="card">
           <label className="measure-label">Nombre de la sesión / prenda</label>
@@ -192,56 +193,56 @@ export default function MeasuresPage() {
         </div>
 
         {/* ── MEDIDAS DELANTERAS ── */}
-        <MeasureSection title="Medidas Delanteras" colorClass="bg-primary-500">
+        <MeasureSection id="upper" title="Medidas Delanteras" colorClass="bg-primary-500">
           {/* Contornos del torso */}
-          <MeasureField register={register} name="upper.contornoCuello"     label="Contorno de cuello"      description="Circunferencia del cuello" />
-          <MeasureField register={register} name="upper.contornoSobreBusto" label="Contorno sobre busto"    description="Por encima del pecho" />
-          <MeasureField register={register} name="upper.contornoBusto"      label="Contorno de busto"       description="Medida más amplia del pecho" />
-          <MeasureField register={register} name="upper.contornoBajoBusto"  label="Contorno de bajo busto"  description="Justo debajo del busto" />
-          <MeasureField register={register} name="upper.contornoCintura"    label="Contorno de cintura"     description="Parte más estrecha del torso" />
-          <MeasureField register={register} name="upper.contornoCadera"     label="Contorno de cadera"      description="Parte más amplia de la cadera" />
+          <MeasureField register={register} name="upper.contornoCuello" previous={previousValue('upper', 'contornoCuello')} error={errors.upper?.contornoCuello}     label="Contorno de cuello"      description="Circunferencia del cuello" />
+          <MeasureField register={register} name="upper.contornoSobreBusto" previous={previousValue('upper', 'contornoSobreBusto')} error={errors.upper?.contornoSobreBusto} label="Contorno sobre busto"    description="Por encima del pecho" />
+          <MeasureField register={register} name="upper.contornoBusto" previous={previousValue('upper', 'contornoBusto')} error={errors.upper?.contornoBusto}      label="Contorno de busto"       description="Medida más amplia del pecho" />
+          <MeasureField register={register} name="upper.contornoBajoBusto" previous={previousValue('upper', 'contornoBajoBusto')} error={errors.upper?.contornoBajoBusto}  label="Contorno de bajo busto"  description="Justo debajo del busto" />
+          <MeasureField register={register} name="upper.contornoCintura" previous={previousValue('upper', 'contornoCintura')} error={errors.upper?.contornoCintura}    label="Contorno de cintura"     description="Parte más estrecha del torso" />
+          <MeasureField register={register} name="upper.contornoCadera" previous={previousValue('upper', 'contornoCadera')} error={errors.upper?.contornoCadera}     label="Contorno de cadera"      description="Parte más amplia de la cadera" />
           {/* Anchos y alturas */}
-          <MeasureField register={register} name="upper.hombros"            label="Hombros"                 description="De hombro a hombro por la espalda" />
-          <MeasureField register={register} name="upper.anchoHombro"        label="Ancho de hombro"         description="De punta a punta de hombro" />
-          <MeasureField register={register} name="upper.caidaHombro"        label="Caída de hombro"         description="Diferencia de nivel entre hombros" />
-          <MeasureField register={register} name="upper.anchoBusto"         label="Ancho de busto"          description="Ancho del pecho de costado a costado" />
-          <MeasureField register={register} name="upper.alturaBusto"        label="Altura de busto"         description="De hombro al punto más alto del busto" />
-          <MeasureField register={register} name="upper.alturaCapdera"      label="Altura de cadera"        description="De cintura a la parte más ancha de la cadera" />
+          <MeasureField register={register} name="upper.hombros" previous={previousValue('upper', 'hombros')} error={errors.upper?.hombros}            label="Hombros"                 description="De hombro a hombro por la espalda" />
+          <MeasureField register={register} name="upper.anchoHombro" previous={previousValue('upper', 'anchoHombro')} error={errors.upper?.anchoHombro}        label="Ancho de hombro"         description="De punta a punta de hombro" />
+          <MeasureField register={register} name="upper.caidaHombro" previous={previousValue('upper', 'caidaHombro')} error={errors.upper?.caidaHombro}        label="Caída de hombro"         description="Diferencia de nivel entre hombros" />
+          <MeasureField register={register} name="upper.anchoBusto" previous={previousValue('upper', 'anchoBusto')} error={errors.upper?.anchoBusto}         label="Ancho de busto"          description="Ancho del pecho de costado a costado" />
+          <MeasureField register={register} name="upper.alturaBusto" previous={previousValue('upper', 'alturaBusto')} error={errors.upper?.alturaBusto}        label="Altura de busto"         description="De hombro al punto más alto del busto" />
+          <MeasureField register={register} name="upper.alturaCapdera" previous={previousValue('upper', 'alturaCapdera')} error={errors.upper?.alturaCapdera}      label="Altura de cadera"        description="De cintura a la parte más ancha de la cadera" />
           {/* Largos del torso */}
-          <MeasureField register={register} name="upper.largoTalle"         label="Largo de talle"          description="De hombro a cintura por delante" />
-          <MeasureField register={register} name="upper.largoTalleCentro"   label="Largo de talle centro"   description="De cuello al centro de cintura" />
+          <MeasureField register={register} name="upper.largoTalle" previous={previousValue('upper', 'largoTalle')} error={errors.upper?.largoTalle}         label="Largo de talle"          description="De hombro a cintura por delante" />
+          <MeasureField register={register} name="upper.largoTalleCentro" previous={previousValue('upper', 'largoTalleCentro')} error={errors.upper?.largoTalleCentro}   label="Largo de talle centro"   description="De cuello al centro de cintura" />
         </MeasureSection>
 
         {/* ── MEDIDAS DE BRAZO ── */}
-        <MeasureSection title="Medidas de Brazo" colorClass="bg-blue-500">
-          <MeasureField register={register} name="arms.largoBrazo"         label="Largo de brazo"          description="Del hombro a la muñeca" />
-          <MeasureField register={register} name="arms.contornoBiceps"     label="Contorno de bíceps"      description="Circunferencia del bíceps" />
-          <MeasureField register={register} name="arms.bajoElBrazo"        label="Bajo el brazo"           description="Medida bajo la axila" />
-          <MeasureField register={register} name="arms.contornoCodo"       label="Contorno de codo"        description="Circunferencia del codo" />
-          <MeasureField register={register} name="arms.contornoMuneca"     label="Contorno de muñeca"     description="Circunferencia de la muñeca" />
-          <MeasureField register={register} name="arms.contornoPuno"       label="Contorno de puño"       description="Circunferencia del puño" />
+        <MeasureSection id="arms" title="Medidas de Brazo" colorClass="bg-blue-500">
+          <MeasureField register={register} name="arms.largoBrazo" previous={previousValue('arms', 'largoBrazo')} error={errors.arms?.largoBrazo}         label="Largo de brazo"          description="Del hombro a la muñeca" />
+          <MeasureField register={register} name="arms.contornoBiceps" previous={previousValue('arms', 'contornoBiceps')} error={errors.arms?.contornoBiceps}     label="Contorno de bíceps"      description="Circunferencia del bíceps" />
+          <MeasureField register={register} name="arms.bajoElBrazo" previous={previousValue('arms', 'bajoElBrazo')} error={errors.arms?.bajoElBrazo}        label="Bajo el brazo"           description="Medida bajo la axila" />
+          <MeasureField register={register} name="arms.contornoCodo" previous={previousValue('arms', 'contornoCodo')} error={errors.arms?.contornoCodo}       label="Contorno de codo"        description="Circunferencia del codo" />
+          <MeasureField register={register} name="arms.contornoMuneca" previous={previousValue('arms', 'contornoMuneca')} error={errors.arms?.contornoMuneca}     label="Contorno de muñeca"     description="Circunferencia de la muñeca" />
+          <MeasureField register={register} name="arms.contornoPuno" previous={previousValue('arms', 'contornoPuno')} error={errors.arms?.contornoPuno}       label="Contorno de puño"       description="Circunferencia del puño" />
         </MeasureSection>
 
         {/* ── MEDIDAS DE PANTALÓN O FALDA ── */}
-        <MeasureSection title="Medidas de Pantalón o Falda" colorClass="bg-green-500">
-          <MeasureField register={register} name="pants.contornoCintura"   label="Contorno de cintura"     description="Circunferencia de la cintura" />
-          <MeasureField register={register} name="pants.alturaCadera"      label="Altura de cadera"        description="De cintura a cadera" />
-          <MeasureField register={register} name="pants.contornoCadera"    label="Contorno de cadera"      description="Circunferencia de la cadera" />
-          <MeasureField register={register} name="pants.alturaAsiento"     label="Altura de asiento"       description="Altura del asiento" />
-          <MeasureField register={register} name="pants.largoPantalon"     label="Largo de pantalón"       description="Largo total del pantalón" />
-          <MeasureField register={register} name="pants.largoFalda"        label="Largo de falda"          description="Largo total de la falda" />
+        <MeasureSection id="pants" title="Medidas de Pantalón o Falda" colorClass="bg-green-500">
+          <MeasureField register={register} name="pants.contornoCintura" previous={previousValue('pants', 'contornoCintura')} error={errors.pants?.contornoCintura}   label="Contorno de cintura"     description="Circunferencia de la cintura" />
+          <MeasureField register={register} name="pants.alturaCadera" previous={previousValue('pants', 'alturaCadera')} error={errors.pants?.alturaCadera}      label="Altura de cadera"        description="De cintura a cadera" />
+          <MeasureField register={register} name="pants.contornoCadera" previous={previousValue('pants', 'contornoCadera')} error={errors.pants?.contornoCadera}    label="Contorno de cadera"      description="Circunferencia de la cadera" />
+          <MeasureField register={register} name="pants.alturaAsiento" previous={previousValue('pants', 'alturaAsiento')} error={errors.pants?.alturaAsiento}     label="Altura de asiento"       description="Altura del asiento" />
+          <MeasureField register={register} name="pants.largoPantalon" previous={previousValue('pants', 'largoPantalon')} error={errors.pants?.largoPantalon}     label="Largo de pantalón"       description="Largo total del pantalón" />
+          <MeasureField register={register} name="pants.largoFalda" previous={previousValue('pants', 'largoFalda')} error={errors.pants?.largoFalda}        label="Largo de falda"          description="Largo total de la falda" />
         </MeasureSection>
 
         {/* ── MEDIDAS TRASERAS ── */}
-        <MeasureSection title="Medidas Traseras" colorClass="bg-accent-500">
-          <MeasureField register={register} name="lower.largoTalleTrasero"     label="Largo de talle trasero"    description="De hombro a cintura por la espalda" />
-          <MeasureField register={register} name="lower.anchoHombrosTrasero"   label="Ancho de hombros trasero"  description="De hombro a hombro por la espalda" />
-          <MeasureField register={register} name="lower.largoCentroTrasero"    label="Largo centro trasero"      description="Del cuello al centro de la cintura por espalda" />
-          <MeasureField register={register} name="lower.reboqueCuelloTrasero"  label="Reboque de cuello" description="Reboque del cuello en la espalda" />
-          <MeasureField register={register} name="lower.largoCaidaTrasero"     label="Largo caída trasero"       description="Caída de la espalda" />
-          <MeasureField register={register} name="lower.anchoToraxTrasero"     label="Ancho tórax trasero"       description="Ancho del tórax por la espalda" />
-          <MeasureField register={register} name="lower.anchoOmoplatosTrasero" label="Ancho omóplatos trasero"   description="Ancho de los omóplatos" />
-          <MeasureField register={register} name="lower.anchoCinturaTrasero"   label="Ancho de cintura trasero"  description="Ancho de la cintura por la espalda" />
+        <MeasureSection id="lower" title="Medidas Traseras" colorClass="bg-accent-500">
+          <MeasureField register={register} name="lower.largoTalleTrasero" previous={previousValue('lower', 'largoTalleTrasero')} error={errors.lower?.largoTalleTrasero}     label="Largo de talle trasero"    description="De hombro a cintura por la espalda" />
+          <MeasureField register={register} name="lower.anchoHombrosTrasero" previous={previousValue('lower', 'anchoHombrosTrasero')} error={errors.lower?.anchoHombrosTrasero}   label="Ancho de hombros trasero"  description="De hombro a hombro por la espalda" />
+          <MeasureField register={register} name="lower.largoCentroTrasero" previous={previousValue('lower', 'largoCentroTrasero')} error={errors.lower?.largoCentroTrasero}    label="Largo centro trasero"      description="Del cuello al centro de la cintura por espalda" />
+          <MeasureField register={register} name="lower.reboqueCuelloTrasero" previous={previousValue('lower', 'reboqueCuelloTrasero')} error={errors.lower?.reboqueCuelloTrasero}  label="Reboque de cuello" description="Reboque del cuello en la espalda" />
+          <MeasureField register={register} name="lower.largoCaidaTrasero" previous={previousValue('lower', 'largoCaidaTrasero')} error={errors.lower?.largoCaidaTrasero}     label="Largo caída trasero"       description="Caída de la espalda" />
+          <MeasureField register={register} name="lower.anchoToraxTrasero" previous={previousValue('lower', 'anchoToraxTrasero')} error={errors.lower?.anchoToraxTrasero}     label="Ancho tórax trasero"       description="Ancho del tórax por la espalda" />
+          <MeasureField register={register} name="lower.anchoOmoplatosTrasero" previous={previousValue('lower', 'anchoOmoplatosTrasero')} error={errors.lower?.anchoOmoplatosTrasero} label="Ancho omóplatos trasero"   description="Ancho de los omóplatos" />
+          <MeasureField register={register} name="lower.anchoCinturaTrasero" previous={previousValue('lower', 'anchoCinturaTrasero')} error={errors.lower?.anchoCinturaTrasero}   label="Ancho de cintura trasero"  description="Ancho de la cintura por la espalda" />
         </MeasureSection>
 
         {/* ── DETALLES TÉCNICOS ── */}

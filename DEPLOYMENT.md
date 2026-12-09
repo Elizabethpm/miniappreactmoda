@@ -1,91 +1,17 @@
-# 📋 Guía de Deployment - ModaMedidas
+# Despliegue de ModaMedidas
 
-## 🚀 Stack de Producción
-- **Frontend**: Vercel
-- **Backend**: Railway 
-- **Database**: MongoDB Atlas
+## API Express
 
----
+Publica el directorio server como un servicio Node.js. Usa npm ci para instalar las dependencias y npm start para iniciar. Configura MONGODB_URI y JWT_SECRET como secretos del servicio. Usa el puerto asignado por el proveedor y verifica GET /health. Confirma que el dominio del frontend esté permitido por CORS.
 
-## 1️⃣ MongoDB Atlas (5 min)
+La API guarda los archivos subidos en uploads/ dentro del directorio de trabajo. Usa almacenamiento persistente y copia los archivos existentes antes de cambiar de proveedor.
 
-1. Ve a [cloud.mongodb.com](https://cloud.mongodb.com)
-2. Crea cuenta gratuita
-3. **Create Cluster** → **M0 Sandbox** (Free)
-4. **Username/Password**: Guarda credenciales
-5. **IP Access**: `0.0.0.0/0` (Allow from anywhere)
-6. **Connect** → **MongoDB for VSCode** → Copia connection string
+## Frontend
 
----
+Configura VITE_API_URL con la URL HTTPS del nuevo backend y vuelve a desplegar. Consulta VERCEL_SETUP.md.
 
-## 2️⃣ Railway Backend (10 min)
+## Render
 
-1. Ve a [railway.app](https://railway.app) 
-2. **Login with GitHub**
-3. **New Project** → **Deploy from GitHub repo**
-4. Selecciona tu repositorio
-5. **Variables de entorno**:
-   ```
-   NODE_ENV=production
-   PORT=3001
-   JWT_SECRET=tu_secreto_super_seguro_aquí_123!
-   JWT_EXPIRES_IN=7d
-   MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net/modamedidas
-   FRONTEND_URL=https://tu-app.vercel.app
-   ```
-6. **Deploy** → Copia la URL generada
+Importa el repositorio en Render como Blueprint. El archivo render.yaml define la API con el plan Starter y un disco persistente de 1 GB. Introduce MONGODB_URI y JWT_SECRET desde el panel de Render y autoriza las IP de salida del servicio en Atlas.
 
----
-
-## 3️⃣ Vercel Frontend (5 min)
-
-1. Ve a [vercel.com](https://vercel.com)
-2. **Login with GitHub**
-3. **New Project** → Selecciona repo → **client** folder
-4. **Variables de entorno**:
-   ```
-   VITE_API_URL=https://tu-backend-railway.up.railway.app
-   VITE_APP_NAME=ModaMedidas
-   VITE_APP_VERSION=1.0.0
-   ```
-5. **Deploy**
-
----
-
-## 4️⃣ Configurar Usuario Admin
-
-1. En Railway Terminal o localmente:
-   ```bash
-   npm run seed:admin
-   npm run seed:services
-   ```
-
----
-
-## ✅ URLs Finales
-- **Frontend**: https://tu-app.vercel.app
-- **Backend**: https://tu-backend-railway.up.railway.app
-- **API Health**: https://tu-backend-railway.up.railway.app/health
-
----
-
-## 🔧 Scripts Útiles
-
-```bash
-# Backend
-npm run seed:admin     # Crear usuario admin
-npm run seed:services  # Cargar servicios de Elizabeth
-
-# Frontend  
-npm run build         # Build para producción
-npm run preview       # Previsualizar build
-```
-
----
-
-## 📞 Credenciales de Prueba
-
-- **Email**: admin@modamedidas.com
-- **Password**: Admin1234!
-
-¡Listo para producción! 🎉
+Copia los archivos existentes al disco de Render antes del cambio. Verifica /health y comprueba los registros de arranque. Después actualiza VITE_API_URL en Vercel y reconstruye el frontend. Prueba login, lectura de datos y subida de imágenes antes de apagar el servicio anterior.
