@@ -1,118 +1,106 @@
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Link, useNavigate } from 'react-router-dom'
+import { ArrowRight, Eye, EyeOff, Mail, Scissors } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import toast from 'react-hot-toast'
-import { Scissors, Mail, Lock, Eye, EyeOff } from 'lucide-react'
-import { useState } from 'react'
 
 const schema = z.object({
-  email:    z.string().email('Email inválido'),
-  password: z.string().min(1, 'La contraseña es requerida'),
+  email: z.string().trim().email('Escribe un correo electrónico válido.'),
+  password: z.string().min(1, 'Escribe tu contraseña.'),
 })
 
 export default function LoginPage() {
-  const { login }    = useAuth()
-  const navigate     = useNavigate()
-  const [showPwd, setShowPwd] = useState(false)
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm({ resolver: zodResolver(schema) })
+  const { login } = useAuth()
+  const navigate = useNavigate()
+  const [showPassword, setShowPassword] = useState(false)
+  const [loginError, setLoginError] = useState('')
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
+    resolver: zodResolver(schema),
+  })
 
   const onSubmit = async (data) => {
+    setLoginError('')
     try {
       await login(data)
-      navigate('/dashboard')
-    } catch (err) {
-      toast.error(err.message || 'Error al iniciar sesión')
+      navigate('/dashboard', { replace: true })
+    } catch (error) {
+      if (error.status === 401) {
+        setLoginError('El correo o la contraseña no son correctos.')
+      } else if (error.status === 429) {
+        setLoginError('Has hecho varios intentos. Espera un momento y vuelve a intentarlo.')
+      } else {
+        setLoginError('No pudimos iniciar sesión. Intenta de nuevo en unos segundos.')
+      }
     }
   }
 
   return (
-    <div className="auth-screen">
-      <div className="auth-card animate-in">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary-500 rounded-2xl mb-4 shadow-lg">
-            <Scissors className="w-8 h-8 text-white" />
+    <main className="login-page">
+      <div className="login-composition">
+        <div className="login-brand-panel">
+          <div className="login-wordmark">
+            <span className="studio-mark"><Scissors size={21} aria-hidden="true" /></span>
+            <span>ModaMedidas</span>
           </div>
-          <h1 className="font-display text-3xl font-bold text-gray-900">ModaMedidas</h1>
-
+          <div className="login-visual" aria-hidden="true">
+            <div className="login-pattern login-pattern-left" />
+            <div className="login-pattern login-pattern-right" />
+            <div className="login-pattern-seam" />
+            <div className="login-tape" />
+          </div>
         </div>
 
-        {/* Card */}
-        <div className="card">
-          <h2 className="text-xl font-semibold text-gray-800 mb-6">Iniciar sesión</h2>
-
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
-            {/* Email */}
-            <div>
-              <label htmlFor="login-email" className="measure-label">Correo electrónico</label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                <input
-                  {...register('email')}
-                  id="login-email"
-                  aria-invalid={Boolean(errors.email)}
-                  type="email"
-                  placeholder="tu@email.com"
-                  autoComplete="email"
-                  className="input-field pl-11"
-                />
+        <section className="login-form-panel" aria-labelledby="login-title">
+          <div className="login-form-wrap">
+            <h1 id="login-title">Iniciar sesión</h1>
+            <form noValidate onSubmit={handleSubmit(onSubmit, () => setLoginError(''))} onChange={() => {
+              if (loginError) setLoginError('')
+            }} className="login-form">
+              <div>
+                <label htmlFor="login-email">Correo electrónico</label>
+                <div className="login-input">
+                  <Mail size={18} aria-hidden="true" />
+                  <input
+                    {...register('email')}
+                    id="login-email"
+                    type="email"
+                    placeholder="nombre@ejemplo.com"
+                    autoComplete="username"
+                    aria-invalid={Boolean(errors.email)}
+                    aria-describedby={errors.email ? 'login-email-error' : undefined}
+                  />
+                </div>
+                {errors.email && <p id="login-email-error" className="login-field-error">{errors.email.message}</p>}
               </div>
-              {errors.email && <p className="text-red-500 text-sm mt-1">{errors.email.message}</p>}
-            </div>
-
-            {/* Contraseña */}
-            <div>
-              <label htmlFor="login-password" className="measure-label">Contraseña</label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                <input
-                  {...register('password')}
-                  id="login-password"
-                  aria-invalid={Boolean(errors.password)}
-                  type={showPwd ? 'text' : 'password'}
-                  placeholder="••••••••"
-                  autoComplete="current-password"
-                  className="input-field pl-11 pr-11"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPwd(value => !value)}
-                  aria-label={showPwd ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  {showPwd ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                </button>
+              <div>
+                <label htmlFor="login-password">Contraseña</label>
+                <div className="login-input">
+                  <input
+                    {...register('password')}
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Tu contraseña"
+                    autoComplete="current-password"
+                    aria-invalid={Boolean(errors.password)}
+                    aria-describedby={errors.password ? 'login-password-error' : undefined}
+                  />
+                  <button type="button" className="login-password-toggle" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
+                    {showPassword ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+                  </button>
+                </div>
+                {errors.password && <p id="login-password-error" className="login-field-error">{errors.password.message}</p>}
               </div>
-              {errors.password && <p className="text-red-500 text-sm mt-1">{errors.password.message}</p>}
-            </div>
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="btn-primary w-full text-lg"
-            >
-              {isSubmitting
-                ? <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                : 'Entrar'
-              }
-            </button>
-          </form>
-
-          <p className="text-center text-gray-500 text-sm mt-6">
-            ¿No tienes cuenta?{' '}
-            <Link to="/register" className="text-primary-600 font-semibold hover:underline">
-              Regístrate gratis
-            </Link>
-          </p>
-        </div>
+              {loginError && <p role="alert" className="login-error">{loginError}</p>}
+              <button type="submit" disabled={isSubmitting} className="btn-primary login-submit">
+                {isSubmitting ? 'Iniciando sesión…' : <>Entrar <ArrowRight size={18} aria-hidden="true" /></>}
+              </button>
+            </form>
+            <p className="login-register">¿No tienes cuenta? <Link to="/register">Crear una cuenta</Link></p>
+          </div>
+        </section>
       </div>
-    </div>
+    </main>
   )
 }
