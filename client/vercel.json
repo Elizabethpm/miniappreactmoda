@@ -15,10 +15,14 @@
       "src": "/assets/(.*)",
       "headers": {
         "cache-control": "max-age=31536000, immutable"
-      }
+      },
+      "continue": true
     },
     {
-      "src": "/(.*)",
+      "handle": "filesystem"
+    },
+    {
+      "src": "/([^.]*)",
       "dest": "/index.html"
     }
   ],
