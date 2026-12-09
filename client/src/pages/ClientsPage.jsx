@@ -9,12 +9,18 @@ import { useDebounce } from '../hooks/useDebounce'
 
 export default function ClientsPage() {
   const [search, setSearch] = useState('')
+  const [groupFilter, setGroupFilter] = useState('')
+  const { data: groupData } = useQuery(['person-groups'], clientService.getGroups)
   const [page, setPage]     = useState(1)
   const debouncedSearch     = useDebounce(search, 350)
 
   const { data, isLoading } = useQuery(
-    ['clients', debouncedSearch, page],
-    () => clientService.getAll({ search: debouncedSearch, page, limit: 15 }),
+    ['clients', debouncedSearch, groupFilter, page],
+    () => clientService.getAll({
+      search: debouncedSearch, page, limit: 15,
+      ...(groupFilter === 'none' && { withoutGroup: true }),
+      ...(groupFilter.startsWith('group:') && { group: groupFilter.slice(6) }),
+    }),
     { keepPreviousData: true }
   )
 
@@ -25,7 +31,7 @@ export default function ClientsPage() {
     <div className="space-y-4 tablet:space-y-5 max-w-3xl mx-auto">
       {/* Header */}
       <div className="flex items-center justify-between gap-3">
-        <h1 className="page-title">Clientes</h1>
+        <h1 className="page-title">Personas</h1>
         <Link to="/clients/new" className="btn-primary flex-shrink-0">
           <Plus className="w-5 h-5" />
           <span className="hidden xs:inline">Nuevo</span>
@@ -39,9 +45,20 @@ export default function ClientsPage() {
           value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1) }}
           type="search"
-          placeholder="Buscar por nombre..."
+          aria-label="Buscar persona o grupo"
+          placeholder="Buscar persona o grupo"
           className="input-field pl-12"
         />
+      </div>
+
+      <div>
+        <label htmlFor="person-group-filter" className="measure-label">Filtrar por grupo</label>
+        <select id="person-group-filter" value={groupFilter} className="input-field"
+          onChange={event => { setGroupFilter(event.target.value); setPage(1) }}>
+          <option value="">Todos los grupos</option>
+          <option value="none">Sin grupo</option>
+          {groupData?.groups?.map(group => <option key={group} value={'group:' + group}>{group}</option>)}
+        </select>
       </div>
 
       {/* Lista */}
@@ -61,11 +78,11 @@ export default function ClientsPage() {
         <div className="card text-center py-16">
           <Users className="w-14 h-14 text-gray-300 mx-auto mb-4" />
           <p className="text-gray-600 font-medium text-lg">
-            {search ? `No se encontraron resultados para "${search}"` : 'Sin clientes registrados'}
+            {search ? `No se encontraron resultados para "${search}"` : groupFilter ? 'No hay personas en este grupo' : 'Sin personas registradas'}
           </p>
-          {!search && (
+          {!search && !groupFilter && (
             <Link to="/clients/new" className="btn-primary mx-auto mt-4">
-              <Plus className="w-4 h-4" /> Agregar primer cliente
+              <Plus className="w-4 h-4" /> Agregar primera persona
             </Link>
           )}
         </div>
@@ -85,7 +102,7 @@ export default function ClientsPage() {
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold text-gray-900">{client.name}</p>
                   <p className="text-sm text-gray-500 truncate">
-                    {client.phone || client.email || 'Sin datos de contacto'}
+                    {client.group || 'Sin grupo'}
                   </p>
                 </div>
 

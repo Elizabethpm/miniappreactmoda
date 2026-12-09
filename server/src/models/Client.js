@@ -9,6 +9,12 @@ const clientSchema = new mongoose.Schema(
       trim: true,
       maxlength: [100, 'El nombre no puede exceder 100 caracteres'],
     },
+    group: {
+      type: String,
+      trim: true,
+      default: '',
+      maxlength: [80, 'El grupo no puede exceder 80 caracteres'],
+    },
     phone: {
       type: String,
       trim: true,

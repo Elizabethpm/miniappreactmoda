@@ -4,6 +4,7 @@ import path       from 'path'
 import { protect } from '../middleware/auth.middleware.js'
 import {
   getClients,
+  getClientGroups,
   getClient,
   createClient,
   updateClient,
@@ -36,6 +37,7 @@ const upload = multer({
 router.use(protect)
 
 router.get('/',    getClients)
+router.get('/groups', getClientGroups)
 router.get('/:id', getClient)
 router.post('/',   createClient)
 router.put('/:id', updateClient)

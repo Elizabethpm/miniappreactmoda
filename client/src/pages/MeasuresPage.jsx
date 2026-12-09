@@ -159,7 +159,7 @@ function MeasureSession({ id }) {
             <h1 className="font-display text-xl tablet:text-2xl font-bold text-gray-900">
               Medidas de {clientData?.name || '...'}
             </h1>
-            <p className="text-gray-400 text-sm">Nueva sesión de medición</p>
+            <p className="text-gray-400 text-sm">Nueva sesión de medición{clientData?.group ? ' · ' + clientData.group : ''}</p>
           </div>
         </div>
         <button onClick={handlePDF} className="btn-secondary">

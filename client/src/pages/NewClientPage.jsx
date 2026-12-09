@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { clientService } from '../services/clientService'
 import toast from 'react-hot-toast'
 import { ArrowLeft, UserPlus } from 'lucide-react'
-import { useMutation, useQueryClient } from 'react-query'
+import { useMutation, useQuery, useQueryClient } from 'react-query'
 import clsx from 'clsx'
 
 const GENDER_OPTIONS = [
@@ -21,11 +21,13 @@ const schema = z.object({
   email:    z.string().email('Email inválido').or(z.literal('')).optional(),
   birthdate: z.string().optional(),
   notes:    z.string().max(1000).optional(),
+  group:    z.string().trim().max(80, 'Usa hasta 80 caracteres.').optional(),
 })
 
 export default function NewClientPage() {
   const navigate     = useNavigate()
   const queryClient  = useQueryClient()
+  const { data: groupData } = useQuery(['person-groups'], clientService.getGroups)
 
   const { mutateAsync, isLoading } = useMutation(
     (data) => clientService.create(data),
@@ -33,6 +35,8 @@ export default function NewClientPage() {
       onSuccess: () => {
         queryClient.invalidateQueries('clients')
         queryClient.invalidateQueries('clients-dashboard')
+        queryClient.invalidateQueries('person-groups')
+        queryClient.invalidateQueries('measurement-client-search')
       },
     }
   )
@@ -47,7 +51,7 @@ export default function NewClientPage() {
   const onSubmit = async (data) => {
     try {
       const res = await mutateAsync(data)
-      toast.success('Cliente registrado exitosamente')
+      toast.success('Persona registrada correctamente')
       navigate(`/clients/${res.client._id}/measures`)
     } catch (err) {
       toast.error(err.message || 'Error al guardar')
@@ -62,7 +66,7 @@ export default function NewClientPage() {
           <ArrowLeft className="w-5 h-5" />
         </button>
         <div>
-          <h1 className="font-display text-2xl font-bold text-gray-900">Nuevo cliente</h1>
+          <h1 className="font-display text-2xl font-bold text-gray-900">Nueva persona</h1>
           <p className="text-gray-500 text-sm">Completa los datos básicos</p>
         </div>
       </div>
@@ -79,6 +83,16 @@ export default function NewClientPage() {
             <label className="measure-label">Nombre completo *</label>
             <input {...register('name')} type="text" placeholder="Ej: María García" className="input-field" />
             {errors.name && <p className="text-red-500 text-sm mt-1">{errors.name.message}</p>}
+          </div>
+
+          <div>
+            <label htmlFor="new-person-group" className="measure-label">Grupo (opcional)</label>
+            <input id="new-person-group" {...register('group')} list="new-person-groups" maxLength={80}
+              placeholder="Ej.: Comparsa, boda o equipo" className="input-field" />
+            <datalist id="new-person-groups">
+              {groupData?.groups?.map(group => <option key={group} value={group} />)}
+            </datalist>
+            {errors.group && <p role="alert" className="text-sm text-red-700">{errors.group.message}</p>}
           </div>
 
           {/* Género */}

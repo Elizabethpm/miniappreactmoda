@@ -9,7 +9,7 @@ import {
 const groups = [
   { items: [
     { to: '/dashboard', icon: LayoutDashboard, label: 'Inicio' },
-    { to: '/clients', icon: Users, label: 'Clientes' },
+    { to: '/clients', icon: Users, label: 'Personas' },
     { to: '/appointments', icon: Calendar, label: 'Citas' },
   ] },
   { label: 'Taller', items: [
@@ -99,7 +99,7 @@ export default function AppLayout() {
             <strong>{current?.label || 'Inicio'}</strong>
           </div>
           <div className="studio-mobile-brand"><Brand label={studio} /></div>
-          <Link className="studio-top-link" to="/clients/new"><Users size={17} /> Nuevo cliente</Link>
+          <Link className="studio-top-link" to="/clients/new"><Users size={17} /> Nueva persona</Link>
           <button type="button" className="studio-menu-toggle" aria-label="Abrir menú" aria-haspopup="dialog" onClick={() => menu.current?.showModal()}><Menu size={23} /></button>
         </header>
         <main id="main-content" className="studio-main" tabIndex={-1}>

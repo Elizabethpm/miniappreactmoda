@@ -15,7 +15,7 @@ function ClientRow({ client, measure }) {
       <span className="dashboard-avatar">{client.name?.charAt(0).toUpperCase() || 'C'}</span>
       <span className="dashboard-row-copy">
         <strong>{client.name}</strong>
-        <small>{client.phone || client.email || 'Ficha de cliente'}</small>
+        <small>{client.group || 'Sin grupo'}</small>
       </span>
       {measure ? <Ruler size={18} aria-label="Tomar medidas" /> : <ArrowRight size={17} aria-hidden="true" />}
     </Link>
@@ -68,20 +68,20 @@ export default function DashboardPage() {
         <div className="measurement-hero-inner">
           <span className="measurement-hero-icon"><Ruler size={22} aria-hidden="true" /></span>
           <h2 id="session-heading">Nueva sesión de medidas</h2>
-          <p>Busca un cliente para abrir su ficha y registrar las medidas.</p>
+          <p>Busca por nombre o grupo para empezar a tomar medidas.</p>
           <div className="dashboard-search">
             <Search size={19} aria-hidden="true" />
-            <input type="search" aria-label="Buscar cliente para tomar medidas" placeholder="Nombre del cliente" value={search} onChange={event => setSearch(event.target.value)} />
+            <input type="search" aria-label="Buscar persona o grupo para tomar medidas" placeholder="Nombre o grupo" value={search} onChange={event => setSearch(event.target.value)} />
             {search && <button type="button" aria-label="Limpiar búsqueda" onClick={() => setSearch('')}><X size={18} /></button>}
           </div>
           {term && (
             <div className="dashboard-search-results" aria-live="polite">
               {searching ? <p>Buscando clientes…</p> : searchQuery.isError ? (
                 <button type="button" onClick={() => searchQuery.refetch()}>Reintentar búsqueda <ArrowRight size={15} /></button>
-              ) : matches.length ? matches.map(client => <ClientRow key={client._id} client={client} measure />) : <p>No encontramos clientes con esa búsqueda.</p>}
+              ) : matches.length ? matches.map(client => <ClientRow key={client._id} client={client} measure />) : <p>No encontramos personas con esa búsqueda.</p>}
             </div>
           )}
-          <Link to="/clients/new" className="measurement-hero-link"><Plus size={17} /> Registrar un cliente nuevo <ArrowRight size={16} /></Link>
+          <Link to="/clients/new" className="measurement-hero-link"><Plus size={17} /> Registrar una persona <ArrowRight size={16} /></Link>
         </div>
         <div className="measurement-art" aria-hidden="true">
           <div className="measurement-art-outline" />
@@ -90,7 +90,7 @@ export default function DashboardPage() {
       </section>
 
       <div className="dashboard-stats">
-        <Stat icon={Users} label="Clientes registrados" value={clientsQuery.data?.pagination?.total ?? '—'} tone="mint" />
+        <Stat icon={Users} label="Personas registradas" value={clientsQuery.data?.pagination?.total ?? '—'} tone="mint" />
         <Stat icon={Ruler} label="Sesiones recientes" value={sessionsQuery.data ? sessions.length : '—'} tone="rose" />
         <Stat icon={CalendarDays} label="Última sesión" value={lastSession ? date(lastSession.createdAt) : '—'} tone="cream" />
       </div>
@@ -98,13 +98,13 @@ export default function DashboardPage() {
       <div className="dashboard-panels">
         <section className="dashboard-panel" aria-labelledby="recent-clients">
           <div className="dashboard-panel-heading">
-            <h2 id="recent-clients">Clientes recientes</h2>
+            <h2 id="recent-clients">Personas recientes</h2>
             <Link to="/clients">Ver todos <ArrowRight size={16} /></Link>
           </div>
-          {clientsQuery.isLoading ? <p className="dashboard-empty" role="status">Cargando clientes…</p> : clientsQuery.isError ? (
+          {clientsQuery.isLoading ? <p className="dashboard-empty" role="status">Cargando personas…</p> : clientsQuery.isError ? (
             <button className="dashboard-empty" type="button" onClick={() => clientsQuery.refetch()}>No se pudieron cargar. Reintentar</button>
           ) : clients.length ? clients.map(client => <ClientRow key={client._id} client={client} />) : (
-            <div className="dashboard-empty"><Users size={23} /><p>Aún no tienes clientes</p><Link to="/clients/new">Crear el primero <ArrowRight size={15} /></Link></div>
+            <div className="dashboard-empty"><Users size={23} /><p>Aún no tienes personas registradas</p><Link to="/clients/new">Registrar una persona <ArrowRight size={15} /></Link></div>
           )}
         </section>
         <section className="dashboard-panel" aria-labelledby="recent-sessions">

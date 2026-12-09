@@ -6,13 +6,20 @@ import fs      from 'fs'
 // GET /api/clients
 export async function getClients(req, res, next) {
   try {
-    const { search = '', page = 1, limit = 20 } = req.query
+    const { search = '', group, withoutGroup, page = 1, limit = 20 } = req.query
     const skip = (Number(page) - 1) * Number(limit)
+    const term = typeof search === 'string' ? search.trim().slice(0, 100) : ''
+    const pattern = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
     const filter = {
       designer: req.user._id,
       isActive: true,
-      ...(search && { name: { $regex: search, $options: 'i' } }),
+      ...(pattern && { $or: [
+        { name: { $regex: pattern, $options: 'i' } },
+        { group: { $regex: pattern, $options: 'i' } },
+      ] }),
+      ...(typeof group === 'string' && group.trim() && { group: group.trim() }),
+      ...(withoutGroup === 'true' && { group: { $in: ['', null] } }),
     }
 
     const [clients, total] = await Promise.all([
@@ -33,6 +40,19 @@ export async function getClients(req, res, next) {
         totalPages: Math.ceil(total / Number(limit)),
       },
     })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function getClientGroups(req, res, next) {
+  try {
+    const groups = await Client.distinct('group', {
+      designer: req.user._id,
+      isActive: true,
+      group: { $type: 'string', $ne: '' },
+    })
+    res.json({ groups: groups.sort((a, b) => a.localeCompare(b, 'es')) })
   } catch (err) {
     next(err)
   }
@@ -61,12 +81,12 @@ export async function getClient(req, res, next) {
 // POST /api/clients
 export async function createClient(req, res, next) {
   try {
-    const { name, phone, email, birthdate, notes } = req.body
+    const { name, phone, email, birthdate, notes, group, gender } = req.body
     const client = await Client.create({
-      name, phone, email, birthdate, notes,
+      name, phone, email, birthdate, notes, group, gender,
       designer: req.user._id,
     })
-    res.status(201).json({ message: 'Cliente registrado exitosamente', client })
+    res.status(201).json({ message: 'Persona registrada correctamente', client })
   } catch (err) {
     next(err)
   }

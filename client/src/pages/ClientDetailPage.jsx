@@ -12,6 +12,44 @@ import {
 import { useAuth } from '../context/AuthContext'
 import clsx from 'clsx'
 
+function PersonGroup({ person }) {
+  const queryClient = useQueryClient()
+  const { data } = useQuery(['person-groups'], clientService.getGroups)
+  const { mutate, isLoading } = useMutation(
+    group => clientService.update(person._id, { group }),
+    {
+      onSuccess: ({ client }) => {
+        queryClient.setQueryData(['client', person._id], current => ({ ...current, group: client.group }))
+        for (const key of ['person-groups', 'clients', 'clients-dashboard', 'measurement-client-search']) {
+          queryClient.invalidateQueries(key)
+        }
+        toast.success('Grupo actualizado')
+      },
+      onError: error => toast.error(error.message || 'No se pudo guardar el grupo'),
+    }
+  )
+
+  return (
+    <form className="card space-y-2" onSubmit={event => {
+      event.preventDefault()
+      const group = String(new FormData(event.currentTarget).get('group') || '').trim()
+      if (group !== (person.group || '')) mutate(group)
+    }}>
+      <label htmlFor="person-group" className="measure-label">Grupo</label>
+      <div className="flex flex-wrap gap-2">
+        <input id="person-group" name="group" className="input-field flex-1 min-w-0" maxLength={80}
+          list="person-group-options" defaultValue={person.group || ''} placeholder="Sin grupo" />
+        <datalist id="person-group-options">
+          {data?.groups?.map(group => <option key={group} value={group} />)}
+        </datalist>
+        <button type="submit" className="btn-secondary" disabled={isLoading}>
+          {isLoading ? 'Guardando…' : 'Guardar grupo'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
 const GENDER_META = {
   femenino:  { emoji: '👗', label: 'Femenino',  cls: 'bg-pink-50 text-pink-700 border-pink-200'  },
   masculino: { emoji: '👔', label: 'Masculino', cls: 'bg-blue-50 text-blue-700 border-blue-200'  },
@@ -45,8 +83,10 @@ export default function ClientDetailPage() {
       onSuccess: () => {
         qc.invalidateQueries('clients')
         qc.invalidateQueries('clients-dashboard')
+        qc.invalidateQueries('person-groups')
+        qc.invalidateQueries('measurement-client-search')
         qc.invalidateQueries('measures-recent')
-        toast.success('Cliente eliminado')
+        toast.success('Persona eliminada')
         navigate('/clients')
       },
       onError: (err) => toast.error(err.message),
@@ -77,7 +117,7 @@ export default function ClientDetailPage() {
     </div>
   )
   if (!clientData) return (
-    <div className="text-center py-16 text-gray-400">Cliente no encontrado</div>
+    <div className="text-center py-16 text-gray-400">Persona no encontrada</div>
   )
 
   const measures = measData?.measures || []
@@ -154,6 +194,8 @@ export default function ClientDetailPage() {
           </div>
         )}
       </div>
+
+      <PersonGroup key={clientData._id} person={clientData} />
 
       {/* ── Historial de medidas ─────────────────── */}
       <div>
